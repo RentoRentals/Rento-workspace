@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: rento-dealer-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/rento}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/rento/protocol/openid-connect/certs}
+          audiences:
+            - ${KEYCLOAK_API_AUDIENCE:rento-api}
+  datasource:
+    url: ${RENTO_DATABASE_URL:jdbc:postgresql://localhost:5432/rento}
+    username: ${RENTO_DEALER_DB_USERNAME:rento_dealer}
+    password: ${RENTO_DEALER_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      schema: dealer
+  flyway:
+    enabled: false
+    default-schema: dealer
+    schemas: dealer
+    create-schemas: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+rento:
+  dealer-management:
+    base-url: ${RENTO_DEALER_SERVICE_URL:http://localhost:8080}
+    connect-timeout: ${RENTO_DEALER_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${RENTO_DEALER_READ_TIMEOUT:PT3S}
+
+server:
+  port: ${RENTO_DEALER_PORT:8080}

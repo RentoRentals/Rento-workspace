@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Dealer Management Internal Eligibility API
+  version: 1.0.0
+  description: Internal caller-token REST contract for downstream services. Dealer Management remains the source of truth for activation.
+paths:
+  /internal/v1/dealer-eligibility/me:
+    get:
+      operationId: getCurrentDealerEligibility
+      security:
+        - keycloakBearer: []
+      description: Derives the dealer from the validated token subject. No subject or dealer identifier is accepted from the caller.
+      responses:
+        '200':
+          description: Active dealer context
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dealerId, status]
+                properties:
+                  dealerId: { type: string, format: uuid }
+                  status: { type: string, const: ACTIVE }
+        '401': { description: Missing or invalid access token }
+        '403': { description: Dealer role missing or dealer is not active }
+components:
+  securitySchemes:
+    keycloakBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

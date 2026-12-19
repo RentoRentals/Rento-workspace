@@ -1,0 +1,3 @@
+com/rento/platform/foundation/api/ApiExceptionHandlerTest.class
+com/rento/platform/foundation/security/KeycloakRealmRoleConverterTest.class
+com/rento/platform/foundation/observability/CorrelationIdFilterTest.class

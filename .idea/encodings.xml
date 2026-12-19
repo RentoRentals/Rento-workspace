@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/admin-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/backend-foundation/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/booking-availability-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/dealer-management-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/dealer-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/fleet-inventory-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/identity-access-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/notifications-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/payments-settlement-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/rental-operations-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/Rento_Dealer_Admin_Backend/src/main/resources" charset="UTF-8" />
+  </component>
+</project>

@@ -1,0 +1,113 @@
+{
+  "realm": "${RENTO_KEYCLOAK_REALM}",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "roles": {
+    "realm": [
+      { "name": "DEALER", "description": "Dealer applicant or dealer mobile user" },
+      { "name": "PLATFORM_ADMIN", "description": "RENTO platform administrator" },
+      { "name": "BOOKING_SERVICE", "description": "Trusted Booking & Availability service identity for rental provisioning and advance/deposit obligations" },
+      { "name": "RENTAL_SERVICE", "description": "Trusted Rental Operations service identity for post-return balance obligations" },
+      { "name": "NOTIFICATION_PUBLISHER", "description": "Trusted domain-service identity for creating in-app notifications" }
+    ]
+  },
+  "groups": [
+    { "name": "rento-dealers", "realmRoles": ["DEALER"] },
+    { "name": "rento-platform-admins", "realmRoles": ["PLATFORM_ADMIN"] }
+  ],
+  "clientScopes": [
+    {
+      "name": "rento-api-audience",
+      "description": "Adds the RENTO API audience to access tokens",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "rento-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "${KEYCLOAK_API_AUDIENCE}",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "${RENTO_MOBILE_CLIENT_ID}",
+      "name": "RENTO React Native mobile client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": ["${RENTO_MOBILE_REDIRECT_URI}"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${RENTO_MOBILE_REDIRECT_URI}"
+      },
+      "defaultClientScopes": ["profile", "email", "roles", "rento-api-audience"]
+    },
+    {
+      "clientId": "${RENTO_BOOKING_SERVICE_CLIENT_ID}",
+      "name": "RENTO Booking service account",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": ["roles", "rento-api-audience"]
+    },
+    {
+      "clientId": "${RENTO_RENTAL_SERVICE_CLIENT_ID}",
+      "name": "RENTO Rental service account",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": ["roles", "rento-api-audience"]
+    },
+    {
+      "clientId": "${RENTO_NOTIFICATION_PUBLISHER_CLIENT_ID}",
+      "name": "RENTO domain notification publisher",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": ["roles", "rento-api-audience"]
+    }
+  ]
+}

@@ -1,0 +1,1120 @@
+openapi: 3.1.0
+info:
+  title: RENTO Dealer/Admin Mobile API
+  version: 1.0.0-draft
+  summary: Gateway-facing REST contract for the Dealer and Platform Admin mobile MVP.
+  description: |
+    Aggregate OpenAPI contract for the React Native Dealer/Admin clients. No customer
+    self-service app is in this release. Dealer-created booking requests are proposed.
+    Each operation names its public API owner, one of `dealer-service` or `admin-service`.
+    Admin forwards operations on Dealer-owned records to Dealer internal REST APIs.
+    Gateway APIs are not internal service-to-service contracts. Proposed policies are marked with x-decision-status
+    and must not be treated as approved until confirmed in IMPLEMENTATION_APPROACH.md.
+servers:
+  - url: https://api.rento.example.com
+    description: Host placeholder; replace for each environment.
+security:
+  - keycloakBearer: []
+tags:
+  - { name: Identity }
+  - { name: Onboarding }
+  - { name: Dealer profile }
+  - { name: Inventory }
+  - { name: Availability }
+  - { name: Bookings }
+  - { name: Rentals }
+  - { name: Payments }
+  - { name: Delivery }
+  - { name: Notifications }
+  - { name: Admin configuration }
+  - { name: Audit }
+  - { name: Provider webhooks }
+paths:
+  /api/v1/me:
+    get:
+      tags: [Identity]
+      operationId: getCurrentPrincipal
+      x-service-owner: admin-service
+      responses:
+        '200': { description: Current principal and permissions, content: { application/json: { schema: { $ref: '#/components/schemas/Principal' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/dealer-applications/me:
+    post:
+      tags: [Onboarding]
+      operationId: createDealerApplication
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Required fields and checklist are policy-driven; exact checklist remains open.
+      x-decision-status: application field set and legal documents need Product/Operations approval
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplicationInput' } } } }
+      responses:
+        '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [Onboarding]
+      operationId: getMyDealerApplication
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: Current application, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Onboarding]
+      operationId: updateMyDealerApplication
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/merge-patch+json: { schema: { $ref: '#/components/schemas/DealerApplicationInput' } } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /api/v1/dealer-applications/me/submit:
+    post:
+      tags: [Onboarding]
+      operationId: submitMyDealerApplication
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Submitted, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /api/v1/dealer-applications/me/documents:
+    post:
+      tags: [Onboarding]
+      operationId: initiateApplicationDocumentUpload
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Returns short-lived upload details for private object storage; app uploads bytes directly and then calls complete.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UploadRequest' } } } }
+      responses:
+        '201': { description: Upload initiated, content: { application/json: { schema: { $ref: '#/components/schemas/UploadInstruction' } } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /api/v1/dealer-applications/me/documents/{documentId}/complete:
+    post:
+      tags: [Onboarding]
+      operationId: completeApplicationDocumentUpload
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/DocumentId' }]
+      responses:
+        '200': { description: Validated document status, content: { application/json: { schema: { $ref: '#/components/schemas/Document' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/admin/dealer-applications:
+    get:
+      tags: [Onboarding]
+      operationId: listDealerApplications
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ApplicationStatus' } }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Paged review queue, content: { application/json: { schema: { $ref: '#/components/schemas/ApplicationPage' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/dealer-applications/{applicationId}:
+    parameters: [{ $ref: '#/components/parameters/ApplicationId' }]
+    get:
+      tags: [Onboarding]
+      operationId: getApplicationForReview
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      responses:
+        '200': { description: Application and review history, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } }}
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/dealer-applications/{applicationId}/start-review:
+    post:
+      tags: [Onboarding]
+      operationId: startApplicationReview
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ $ref: '#/components/parameters/ApplicationId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Review started, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/dealer-applications/{applicationId}/approve:
+    post:
+      tags: [Onboarding]
+      operationId: approveApplication
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ $ref: '#/components/parameters/ApplicationId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
+      responses:
+        '200': { description: Approved and activated, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Approval blocked until the required document checklist and private upload integration are configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/admin/dealer-applications/{applicationId}/reject:
+    post:
+      tags: [Onboarding]
+      operationId: rejectApplication
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ $ref: '#/components/parameters/ApplicationId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RejectionDecision' } } } }
+      responses:
+        '200': { description: Rejected, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/dealer-applications/{applicationId}/request-changes:
+    post:
+      tags: [Onboarding]
+      operationId: requestApplicationChanges
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ $ref: '#/components/parameters/ApplicationId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChangeRequest' } } } }
+      responses:
+        '200': { description: Changes requested, content: { application/json: { schema: { $ref: '#/components/schemas/DealerApplication' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/dealers/me:
+    get:
+      tags: [Dealer profile]
+      operationId: getDealerProfile
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: Dealer profile, headers: { ETag: { schema: { type: string }, description: Current resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Dealer' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Dealer profile]
+      operationId: patchDealerProfile
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/merge-patch+json: { schema: { $ref: '#/components/schemas/DealerPatch' } } } }
+      responses:
+        '200': { description: Updated, headers: { ETag: { schema: { type: string }, description: New resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Dealer' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /api/v1/dealers/me/branch:
+    get:
+      tags: [Dealer profile]
+      operationId: getDealerBranch
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: The dealer's single branch, headers: { ETag: { schema: { type: string }, description: Current resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Dealer profile]
+      operationId: putDealerBranch
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BranchInput' } } } }
+      responses:
+        '200': { description: Updated, headers: { ETag: { schema: { type: string }, description: New resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } }}
+        '201': { description: Created, headers: { ETag: { schema: { type: string }, description: Initial resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } }}
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/bike-categories:
+    get:
+      tags: [Inventory]
+      operationId: listBikeCategories
+      x-service-owner: dealer-service
+      description: Catalogue ownership and contents remain undecided. This endpoint currently returns an empty page until the catalogue is approved and configured.
+      x-decision-status: proposed
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }]
+      responses:
+        '200': { description: Active categories; currently empty until catalogue configuration, content: { application/json: { schema: { $ref: '#/components/schemas/CategoryPage' } } } }
+  /api/v1/dealer/bike-document-checklist:
+    get:
+      tags: [Inventory]
+      operationId: getBikeDocumentChecklist
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ name: categoryId, in: query, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '422': { description: Required category document checklist is not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes:
+    get:
+      tags: [Inventory]
+      operationId: listDealerBikes
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BikeStatus' } }
+        - { name: categoryId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Dealer-scoped listings, content: { application/json: { schema: { $ref: '#/components/schemas/BikePage' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    post:
+      tags: [Inventory]
+      operationId: createBikeDraft
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BikeInput' } } } }
+      responses:
+        '201': { description: Draft created or idempotent replay, headers: { ETag: { schema: { type: string }, description: Initial resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Bike' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes/{bikeId}:
+    parameters: [{ $ref: '#/components/parameters/BikeId' }]
+    get:
+      tags: [Inventory]
+      operationId: getDealerBike
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: Bike listing, headers: { ETag: { schema: { type: string }, description: Current resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Bike' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    patch:
+      tags: [Inventory]
+      operationId: patchDealerBike
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/merge-patch+json: { schema: { $ref: '#/components/schemas/BikeInput' } } } }
+      responses:
+        '200': { description: Updated, headers: { ETag: { schema: { type: string }, description: New resource version. } }, content: { application/json: { schema: { $ref: '#/components/schemas/Bike' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes/{bikeId}/documents:
+    post:
+      tags: [Inventory]
+      operationId: initiateBikeDocumentUpload
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BikeId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UploadRequest' } } } }
+      responses:
+        '422': { description: Private document upload/storage is not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes/{bikeId}/documents/{documentId}/complete:
+    post:
+      tags: [Inventory]
+      operationId: completeBikeDocumentUpload
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BikeId' }, { $ref: '#/components/parameters/DocumentId' }]
+      responses:
+        '422': { description: Private document upload/storage is not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes/{bikeId}/submit:
+    post:
+      tags: [Inventory]
+      operationId: activateBikeListing
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BikeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '422': { description: Bike activation policies are not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { description: Idempotency key is invalid, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bikes/{bikeId}/maintenance:
+    post:
+      tags: [Inventory]
+      operationId: setBikeMaintenance
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BikeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MaintenanceInput' } } } }
+      responses:
+        '422': { description: Maintenance/reservation conflict policies are not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { description: Idempotency key is invalid, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bike-categories/{categoryId}/rental-policy:
+    parameters: [{ name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Inventory]
+      operationId: getCategoryRentalPolicy
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '422': { description: Category catalogue and deposit policy are not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    put:
+      tags: [Inventory]
+      operationId: putCategoryRentalPolicy
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RentalPolicyInput' } } } }
+      responses:
+        '422': { description: Category catalogue and deposit policy are not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+
+  /api/v1/dealer/availability:
+    get:
+      tags: [Availability]
+      operationId: searchDealerAvailability
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Currently returns 422 until category, active inventory, interval, and pricing policies are configured. Any future availability result will be advisory and revalidated atomically on acceptance.
+      x-decision-status: dealer-entry/hold and rental interval rules are proposed
+      parameters:
+        - { name: categoryId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: startAt, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: endAt, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: fulfilmentMode, in: query, required: true, schema: { $ref: '#/components/schemas/FulfilmentMode' } }
+        - { name: postalCode, in: query, schema: { type: string, pattern: '^[0-9]{6}$' } }
+      responses:
+        '422': { description: Availability cannot be calculated until category, active inventory, interval, and pricing policies are configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/availability/calendar:
+    get:
+      tags: [Availability]
+      operationId: getDealerAvailabilityCalendar
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Returns an empty calendar block list in the current slice because acceptance and reservations are disabled.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: categoryId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Bike reservations and unavailable blocks, content: { application/json: { schema: { $ref: '#/components/schemas/Calendar' } } }}
+        '422': { description: Invalid calendar interval, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+
+  /api/v1/dealer/booking-requests:
+    get:
+      tags: [Bookings]
+      operationId: listDealerBookingRequests
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, schema: { type: string, enum: [REQUESTED, REJECTED], description: Currently supported request states. } }
+      responses:
+        '200': { description: Paged dealer requests, content: { application/json: { schema: { $ref: '#/components/schemas/BookingPage' } } }}
+        '400': { description: Invalid status filter, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    post:
+      tags: [Bookings]
+      operationId: createDealerBookingRequest
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Proposed request source is dealer-entered for walk-in/phone/messaging customers; no bike is reserved at request creation.
+      x-decision-status: proposed; customer contact/consent requirements need approval
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BookingRequestInput' } } } }
+      responses:
+        '201': { description: Request created, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '400': { description: Invalid idempotency key, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/booking-requests/{bookingId}:
+    parameters: [{ $ref: '#/components/parameters/BookingId' }]
+    get:
+      tags: [Bookings]
+      operationId: getDealerBookingRequest
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: Request and allowed actions, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } }}
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/booking-requests/{bookingId}/accept:
+    post:
+      tags: [Bookings]
+      operationId: acceptBookingAndAssignBike
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Currently returns 422 until active inventory, interval rules, pricing, and payment-hold policy are configured. The proposed 15-minute payment hold has not been approved.
+      x-decision-status: payment timing and provisional hold proposed; pending Product/Finance approval
+      parameters: [{ $ref: '#/components/parameters/BookingId' }, { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AcceptBookingInput' } } } }
+      responses:
+        '422': { description: Booking acceptance policy is not configured, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { description: Idempotency key is invalid, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/booking-requests/{bookingId}/reject:
+    post:
+      tags: [Bookings]
+      operationId: rejectBookingRequest
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Transitions REQUESTED to REJECTED. Repeating the same idempotency key and decision replays the stored result.
+      parameters: [{ $ref: '#/components/parameters/BookingId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Reason' } } } }
+      responses:
+        '200': { description: Rejected request, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/bookings/{bookingId}:
+    get:
+      tags: [Bookings]
+      operationId: getDealerBooking
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      responses:
+        '200': { description: Dealer-scoped booking details; accepted snapshot is not created in the current slice, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } }}
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+
+  /api/v1/dealer/rentals:
+    get:
+      tags: [Rentals]
+      operationId: listDealerRentals
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/RentalStatus' } }
+      responses:
+        '200': { description: Paged rentals, content: { application/json: { schema: { $ref: '#/components/schemas/RentalPage' } } }}
+        '400': { description: Invalid rental status filter, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/rentals/{rentalId}:
+    get:
+      tags: [Rentals]
+      operationId: getDealerRental
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/RentalId' }]
+      responses:
+        '200': { description: Rental timeline and payment state, content: { application/json: { schema: { $ref: '#/components/schemas/Rental' } } }}
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/rentals/{rentalId}/handover:
+    post:
+      tags: [Rentals]
+      operationId: recordRentalHandover
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/RentalId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RentalEvent' } } } }
+      responses:
+        '200': { description: Rental started, content: { application/json: { schema: { $ref: '#/components/schemas/Rental' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+        '400': { description: Invalid idempotency key, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /api/v1/dealer/rentals/{rentalId}/confirm-return:
+    post:
+      tags: [Rentals]
+      operationId: confirmRentalReturn
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Records actor/time and completes the rental. It never marks payment successful; creating a final-balance obligation awaits the accepted booking snapshot and Payments integration.
+      parameters: [{ $ref: '#/components/parameters/RentalId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/RentalEvent' } } } }
+      responses:
+        '200': { description: Return confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Rental' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+        '400': { description: Invalid idempotency key, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Dealer activation could not be verified, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+
+  /internal/v1/rentals:
+    post:
+      tags: [Rentals]
+      operationId: provisionRentalFromAcceptedBooking
+      x-service-owner: dealer-service
+      x-required-roles: [BOOKING_SERVICE]
+      description: Called only by the trusted booking/availability workflow in `dealer-service` after acceptance. Related identifiers are not cross-schema foreign keys.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RentalProvisionInput' } } } }
+      responses:
+        '201': { description: Rental provisioned in SCHEDULED state or replayed, content: { application/json: { schema: { $ref: '#/components/schemas/Rental' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /api/v1/dealer/bookings/{bookingId}/payment-summary:
+    get:
+      tags: [Payments]
+      operationId: getBookingPaymentSummary
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      responses:
+        '200': { description: Separate advance, deposit, balance and refund states, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentSummary' } } }}
+  /internal/v1/payment-obligations:
+    post:
+      tags: [Payments]
+      operationId: createPaymentObligation
+      x-service-owner: dealer-service
+      description: Trusted Booking or Rental service creates one idempotent obligation from its own accepted snapshot/return state. IDs are references; no cross-service table access occurs.
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [BOOKING_SERVICE, RENTAL_SERVICE]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreatePaymentObligationInput' } } } }
+      responses:
+        '201': { description: Obligation created or idempotently replayed, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentObligation' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/dealer/payment-obligations/{obligationId}/online-attempts:
+    post:
+      tags: [Payments]
+      operationId: initiateOnlinePayment
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Checkout return/deep link is informational only. Backend provider verification determines success.
+      x-decision-status: Razorpay adapter proposed, subject to merchant and Finance approval
+      parameters: [{ name: obligationId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OnlineAttemptInput' } } } }
+      responses:
+        '422': { description: Online provider is not configured; no attempt is created, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }}
+  /api/v1/dealer/payment-obligations/{obligationId}/offline-records:
+    post:
+      tags: [Payments]
+      operationId: recordOfflinePayment
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Records an offline claim as unverified until authorized reconciliation.
+      parameters: [{ name: obligationId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OfflinePaymentInput' } } } }
+      responses:
+        '201': { description: Recorded-unverified payment, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentTransaction' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/dealer/payments:
+    get:
+      tags: [Payments]
+      operationId: listDealerPayments
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { name: bookingId, in: query, schema: { type: string, format: uuid } }, { name: status, in: query, schema: { $ref: '#/components/schemas/PaymentStatus' } }]
+      responses:
+        '200': { description: Paged dealer-visible payments, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentPage' } } }}
+  /api/v1/admin/offline-payments/{transactionId}/reconcile:
+    post:
+      tags: [Payments]
+      operationId: reconcileOfflinePayment
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ name: transactionId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReconciliationInput' } } } }
+      responses:
+        '200': { description: Reconciled record, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentTransaction' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/refunds:
+    post:
+      tags: [Payments]
+      operationId: initiateRefund
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      x-decision-status: Admin-mediated full deposit refund proposed; Finance approval required
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefundInput' } } } }
+      responses:
+        '422': { description: Refund policy/provider is not configured; no refund is created, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }}
+  /api/v1/webhooks/payments/razorpay:
+    post:
+      tags: [Provider webhooks]
+      operationId: receiveRazorpayWebhook
+      x-service-owner: dealer-service
+      description: Verify signature against raw body; durably store/deduplicate event before 2xx; process asynchronously.
+      x-decision-status: provider integration proposed; exact webhook event set pending merchant setup
+      security: [{ razorpayWebhookSignature: [] }]
+      parameters: [{ name: X-Razorpay-Event-Id, in: header, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '422': { description: Provider integration is not configured; the event is not accepted, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }}
+
+  /api/v1/dealer/delivery-configuration:
+    get:
+      tags: [Delivery]
+      operationId: getDeliveryConfiguration
+      x-implementation-status: blocked-pending-policy-approval
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      responses:
+        '200': { description: Effective versioned configuration, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryConfiguration' } } }}
+    put:
+      tags: [Delivery]
+      operationId: createDeliveryConfigurationVersion
+      x-implementation-status: blocked-pending-policy-approval
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      description: Proposed model is flat fees by configured PIN code/zone; booking snapshots never change after acceptance.
+      x-decision-status: proposed; Product approval required
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryConfigurationInput' } } } }
+      responses:
+        '200': { description: New version, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryConfiguration' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/dealer/delivery-quotes:
+    post:
+      tags: [Delivery]
+      operationId: quoteDelivery
+      x-implementation-status: blocked-pending-policy-approval
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      x-decision-status: PIN-code/flat-fee quote model proposed
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryQuoteInput' } } } }
+      responses:
+        '200': { description: Advisory quote, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryQuote' } } }}
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /api/v1/dealer/notifications:
+    get:
+      tags: [Notifications]
+      operationId: listDealerNotifications
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { name: unreadOnly, in: query, schema: { type: boolean, default: false } }]
+      responses:
+        '200': { description: Paged notification inbox, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPage' } } }}
+  /internal/v1/notifications:
+    post:
+      tags: [Notifications]
+      operationId: publishInAppNotification
+      x-service-owner: dealer-service
+      description: Idempotently persists an in-app notification. SMS and WhatsApp delivery are not enabled.
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [NOTIFICATION_PUBLISHER]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PublishNotificationInput' } } } }
+      responses:
+        '201': { description: In-app notification created or replayed, content: { application/json: { schema: { $ref: '#/components/schemas/Notification' } } }}
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/dealer/notifications/{notificationId}/read:
+    post:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      x-service-owner: dealer-service
+      x-required-roles: [DEALER]
+      parameters: [{ name: notificationId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Marked read. }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/audit-events:
+    get:
+      tags: [Audit]
+      operationId: searchAuditEvents
+      x-implementation-status: blocked-pending-audit-source-and-projection
+      x-service-owner: admin-service
+      security: [{ keycloakBearer: [] }]
+      x-required-roles: [PLATFORM_ADMIN]
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' }, { name: entityType, in: query, schema: { type: string } }, { name: entityId, in: query, schema: { type: string, format: uuid } }, { name: from, in: query, schema: { type: string, format: date-time } }, { name: to, in: query, schema: { type: string, format: date-time } }]
+      responses:
+        '200': { description: Paged audit events with sensitive values masked, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPage' } } }}
+
+components:
+  securitySchemes:
+    keycloakBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token. The configured backend validates issuer, audience, signature and timestamps; realm_access.roles carries DEALER, PLATFORM_ADMIN, BOOKING_SERVICE, RENTAL_SERVICE, and NOTIFICATION_PUBLISHER roles.
+    razorpayWebhookSignature:
+      type: apiKey
+      in: header
+      name: X-Razorpay-Signature
+      description: HMAC signature over exact raw request body; secret is server-side only.
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, description: Reuse the same key and payload for a retry of one logical operation., schema: { type: string, minLength: 8, maxLength: 128 } }
+    IfMatch: { name: If-Match, in: header, required: false, description: Optional resource ETag/version for optimistic concurrency., schema: { type: string } }
+    ApplicationId: { name: applicationId, in: path, required: true, schema: { type: string, format: uuid } }
+    BikeId: { name: bikeId, in: path, required: true, schema: { type: string, format: uuid } }
+    BookingId: { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    RentalId: { name: rentalId, in: path, required: true, schema: { type: string, format: uuid } }
+    DocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    BadRequest: { description: Invalid request, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    Unauthorized: { description: Missing/invalid authentication, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    Forbidden: { description: Authenticated but not authorized, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    NotFound: { description: Missing or invisible resource, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    Conflict: { description: State, duplicate, or availability conflict, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    PreconditionFailed: { description: If-Match version is stale, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    Unprocessable: { description: Business validation failure, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  schemas:
+    ApiError:
+      type: object
+      required: [type, title, status, code, detail, correlationId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+        detail: { type: string }
+        correlationId: { type: string }
+        fieldErrors: { type: array, items: { type: object, required: [field, code, message], properties: { field: { type: string }, code: { type: string }, message: { type: string } } } }
+    PageMeta:
+      type: object
+      required: [page, size, totalItems, totalPages]
+      properties: { page: { type: integer }, size: { type: integer }, totalItems: { type: integer }, totalPages: { type: integer } }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$', example: '1250.00' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', example: INR }
+      description: Decimal string, never binary floating point.
+    Principal:
+      type: object
+      required: [subject, roles, permissions]
+      properties:
+        subject: { type: string }
+        roles: { type: array, items: { type: string, enum: [DEALER, PLATFORM_ADMIN] } }
+        permissions: { type: array, items: { type: string }, description: Granular RENTO permissions are not configured yet; currently empty. }
+        dealerId: { type: string, format: uuid, nullable: true }
+        applicationStatus: { allOf: [{ $ref: '#/components/schemas/ApplicationStatus' }], nullable: true }
+    ApplicationStatus: { type: string, enum: [DRAFT, SUBMITTED, UNDER_REVIEW, CHANGES_REQUESTED, APPROVED, REJECTED] }
+    DealerApplicationInput:
+      type: object
+      required: [businessName, contactName, email, phone, address]
+      properties:
+        businessName: { type: string, minLength: 1, maxLength: 160 }
+        legalName: { type: string, maxLength: 200 }
+        contactName: { type: string, minLength: 1, maxLength: 160 }
+        email: { type: string, format: email }
+        phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+        address: { $ref: '#/components/schemas/Address' }
+        branchName: { type: string, maxLength: 120 }
+      additionalProperties: false
+    DealerApplication:
+      type: object
+      required: [id, businessName, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        businessName: { type: string }
+        legalName: { type: string, nullable: true }
+        contactName: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        address: { $ref: '#/components/schemas/Address' }
+        branchName: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ApplicationStatus' }
+        documentReadiness: { type: object, nullable: true, description: Null until an approved document checklist is configured., properties: { required: { type: integer }, accepted: { type: integer }, missing: { type: integer } } }
+        documents: { type: array, items: { $ref: '#/components/schemas/Document' } }
+        reviewHistory: { type: array, items: { $ref: '#/components/schemas/ReviewRecord' } }
+        version: { type: integer }
+    ApplicationPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/DealerApplication' } } } }]
+    Decision:
+      type: object
+      properties: { reason: { type: string, maxLength: 2000 } }
+      additionalProperties: false
+    RejectionDecision:
+      type: object
+      required: [reason]
+      properties: { reason: { type: string, minLength: 1, maxLength: 2000 } }
+      additionalProperties: false
+    ChangeRequest:
+      type: object
+      required: [reason, requestedChanges]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        requestedChanges: { type: array, minItems: 1, items: { type: string, minLength: 1, maxLength: 500 } }
+      additionalProperties: false
+    ReviewRecord:
+      type: object
+      required: [decision, occurredAt]
+      properties:
+        decision: { type: string, enum: [SUBMITTED, REVIEW_STARTED, APPROVED, REJECTED, CHANGES_REQUESTED] }
+        reviewerId: { type: string, format: uuid, nullable: true, description: Reserved for a local Admin-service user UUID; null when only an external Keycloak subject is available. }
+        reviewerSubject: { type: string, nullable: true, description: External Keycloak subject of the Admin reviewer. }
+        reason: { type: string, nullable: true }
+        occurredAt: { type: string, format: date-time }
+        requestedChanges: { type: array, items: { type: string } }
+    Address:
+      type: object
+      required: [line1, city, state, postalCode, countryCode]
+      properties:
+        line1: { type: string, maxLength: 200 }
+        line2: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 100 }
+        district: { type: string, maxLength: 100 }
+        state: { type: string, maxLength: 100 }
+        postalCode: { type: string, maxLength: 12 }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+      additionalProperties: false
+    Document:
+      type: object
+      required: [id, documentType, status]
+      properties:
+        id: { type: string, format: uuid }
+        documentType: { type: string }
+        fileName: { type: string }
+        status: { type: string, enum: [UPLOAD_PENDING, RECEIVED, VALIDATION_PENDING, ACCEPTED, REJECTED, EXPIRED] }
+        expiresAt: { type: string, format: date-time, nullable: true }
+    UploadRequest:
+      type: object
+      required: [documentType, fileName, contentType, sizeBytes]
+      properties:
+        documentType: { type: string, maxLength: 80 }
+        fileName: { type: string, maxLength: 255 }
+        contentType: { type: string, maxLength: 120 }
+        sizeBytes: { type: integer, minimum: 1, maximum: 20971520 }
+        checksumSha256: { type: string, pattern: '^[A-Fa-f0-9]{64}$' }
+      additionalProperties: false
+    UploadInstruction:
+      type: object
+      required: [documentId, uploadUrl, method, expiresAt]
+      properties:
+        documentId: { type: string, format: uuid }
+        uploadUrl: { type: string, format: uri }
+        method: { type: string, enum: [PUT] }
+        expiresAt: { type: string, format: date-time }
+        requiredHeaders: { type: object, additionalProperties: { type: string } }
+    Dealer:
+      type: object
+      required: [id, displayName, phone, email, status, version]
+      properties: { id: { type: string, format: uuid }, displayName: { type: string, maxLength: 160 }, phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }, email: { type: string, format: email, maxLength: 320 }, status: { type: string, enum: [ACTIVE, SUSPENDED] }, version: { type: integer } }
+    DealerPatch:
+      type: object
+      minProperties: 1
+      properties: { displayName: { type: string, minLength: 1, maxLength: 160 }, phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }, email: { type: string, format: email, maxLength: 320 } }
+      additionalProperties: false
+    BranchInput:
+      type: object
+      required: [name, address, phone]
+      properties: { name: { type: string, minLength: 1, maxLength: 160 }, address: { $ref: '#/components/schemas/Address' }, phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }, timezone: { type: string, maxLength: 80, example: Asia/Kolkata, description: Optional IANA time zone; omitted until the dealer configures one. } }
+    Branch:
+      allOf: [{ $ref: '#/components/schemas/BranchInput' }, { type: object, required: [id, version], properties: { id: { type: string, format: uuid }, version: { type: integer } } }]
+    BikeCategory:
+      type: object
+      required: [id, displayName, active]
+      properties: { id: { type: string, format: uuid }, categoryCode: { type: string }, make: { type: string }, model: { type: string }, displayName: { type: string }, active: { type: boolean } }
+    CategoryPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/BikeCategory' } } } }]
+    BikeStatus: { type: string, enum: [DRAFT, ACTIVE, INACTIVE, MAINTENANCE, ARCHIVED] }
+    AdvanceRule:
+      type: object
+      required: [type, value]
+      properties: { type: { type: string, enum: [FIXED, PERCENTAGE] }, value: { type: number, exclusiveMinimum: 0, maximum: 999999999999999, multipleOf: 0.0001 } }
+      additionalProperties: false
+    BikeInput:
+      type: object
+      required: [categoryId, registrationNumber, hourlyRate, dailyRate, currency, advancePayment]
+      properties:
+        categoryId: { type: string, format: uuid }
+        branchId: { type: string, format: uuid, nullable: true, description: Dealer schema reference; ownership is verified before activation. }
+        registrationNumber: { type: string, maxLength: 32 }
+        manufactureYear: { type: integer, minimum: 1950, maximum: 2100 }
+        fuelType: { type: string, maxLength: 80 }
+        transmission: { type: string, maxLength: 80 }
+        hourlyRate: { type: number, exclusiveMinimum: 0, maximum: 999999999999999, multipleOf: 0.0001 }
+        dailyRate: { type: number, exclusiveMinimum: 0, maximum: 999999999999999, multipleOf: 0.0001 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        advancePayment: { $ref: '#/components/schemas/AdvanceRule' }
+        attributes: { type: object, additionalProperties: true, description: Non-empty attributes are rejected until approved category field policies exist. }
+      additionalProperties: false
+    Bike:
+      allOf: [{ $ref: '#/components/schemas/BikeInput' }, { type: object, required: [id, status, version], properties: { id: { type: string, format: uuid }, status: { $ref: '#/components/schemas/BikeStatus' }, version: { type: integer }, documents: { type: array, items: { $ref: '#/components/schemas/Document' } } } }]
+    BikePage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Bike' } } } }]
+    DocumentChecklist:
+      type: object
+      required: [categoryId, version, status, requiredTypes]
+      properties: { categoryId: { type: string, format: uuid }, version: { type: integer }, status: { type: string, enum: [DRAFT, ACTIVE, RETIRED] }, requiredTypes: { type: array, items: { type: string } } }
+    MaintenanceInput:
+      type: object
+      required: [startAt, endAt]
+      properties: { startAt: { type: string, format: date-time }, endAt: { type: string, format: date-time }, note: { type: string, maxLength: 500 } }
+    RentalPolicyInput:
+      type: object
+      required: [securityDeposit, effectiveFrom]
+      properties: { securityDeposit: { $ref: '#/components/schemas/Money' }, effectiveFrom: { type: string, format: date-time }, effectiveUntil: { type: string, format: date-time, nullable: true } }
+    RentalPolicy:
+      allOf: [{ $ref: '#/components/schemas/RentalPolicyInput' }, { type: object, required: [id, categoryId, version, status], properties: { id: { type: string, format: uuid }, categoryId: { type: string, format: uuid }, version: { type: integer }, status: { type: string, enum: [DRAFT, ACTIVE, RETIRED] } } }]
+    FulfilmentMode: { type: string, enum: [CUSTOMER_PICKUP, DEALER_DELIVERY] }
+    DurationType: { type: string, enum: [HOURLY, DAILY] }
+    Availability:
+      type: object
+      required: [categoryId, eligibleBikes, checkedAt, advisoryOnly]
+      properties:
+        categoryId: { type: string, format: uuid }
+        eligibleBikes: { type: array, items: { type: object, required: [bikeId, available], properties: { bikeId: { type: string, format: uuid }, displayName: { type: string }, registrationMasked: { type: string }, available: { type: boolean } } } }
+        fromPrice: { $ref: '#/components/schemas/Money' }
+        checkedAt: { type: string, format: date-time }
+        advisoryOnly: { type: boolean, const: true }
+    Calendar:
+      type: object
+      required: [from, to, blocks]
+      properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time }, blocks: { type: array, items: { type: object, properties: { bikeId: { type: string, format: uuid }, bookingId: { type: string, format: uuid }, startAt: { type: string, format: date-time }, endAt: { type: string, format: date-time }, kind: { type: string, enum: [RESERVATION, MAINTENANCE, INACTIVE] } } } }}
+    BookingStatus: { type: string, enum: [REQUESTED, UNDER_REVIEW, ACCEPTED_PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, REJECTED, CANCELLED, EXPIRED], description: Current Booking & Availability slice persists REQUESTED and REJECTED only. Other states are not enabled until acceptance, payment, cancellation, and expiry policies are implemented. }
+    BookingRequestInput:
+      type: object
+      required: [categoryId, startAt, endAt, durationType, fulfilmentMode, customer]
+      properties:
+        categoryId: { type: string, format: uuid }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        durationType: { $ref: '#/components/schemas/DurationType' }
+        fulfilmentMode: { $ref: '#/components/schemas/FulfilmentMode' }
+        deliveryAddress: { $ref: '#/components/schemas/Address' }
+        customer: { type: object, required: [displayName, contactPhone], properties: { displayName: { type: string }, contactPhone: { type: string }, email: { type: string, format: email }, contactConsent: { type: boolean } }, additionalProperties: false }
+        source: { type: string, enum: [WALK_IN, PHONE, WHATSAPP, OTHER] }
+        notes: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    AcceptBookingInput:
+      type: object
+      required: [bikeListingId]
+      properties: { bikeListingId: { type: string, format: uuid }, expectedVersion: { type: integer }, paymentMethodPreference: { type: string, enum: [ONLINE, OFFLINE] } }
+    Reason:
+      type: object
+      properties: { reason: { type: string, maxLength: 2000 } }
+    Booking:
+      type: object
+      required: [id, dealerId, status, request, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        dealerId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        request: { $ref: '#/components/schemas/BookingRequestInput' }
+        rejectionReason: { type: string, nullable: true }
+        assignedBikeId: { type: string, format: uuid, nullable: true }
+        reservationExpiresAt: { type: string, format: date-time, nullable: true }
+        snapshot: { $ref: '#/components/schemas/BookingSnapshot' }
+        allowedActions: { type: array, items: { type: string } }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    BookingSnapshot:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        bikeListingId: { type: string, format: uuid }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        durationType: { $ref: '#/components/schemas/DurationType' }
+        rentalAmount: { $ref: '#/components/schemas/Money' }
+        advanceAmount: { $ref: '#/components/schemas/Money' }
+        depositAmount: { $ref: '#/components/schemas/Money' }
+        deliveryMode: { $ref: '#/components/schemas/FulfilmentMode' }
+        deliveryCharge: { $ref: '#/components/schemas/Money' }
+        configurationVersions: { type: object, additionalProperties: { type: integer } }
+    BookingPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Booking' } } } }]
+    RentalStatus: { type: string, enum: [SCHEDULED, HANDOVER_PENDING, ACTIVE, RETURN_PENDING_CONFIRMATION, COMPLETED] }
+    Rental:
+      type: object
+      required: [id, bookingId, dealerId, bikeId, status, version]
+      properties: { id: { type: string, format: uuid }, bookingId: { type: string, format: uuid }, dealerId: { type: string, format: uuid }, bikeId: { type: string, format: uuid }, status: { $ref: '#/components/schemas/RentalStatus' }, fulfilmentMode: { $ref: '#/components/schemas/FulfilmentMode' }, scheduledStartAt: { type: string, format: date-time }, scheduledEndAt: { type: string, format: date-time }, actualStartAt: { type: string, format: date-time, nullable: true }, startedBy: { type: string, nullable: true, description: Authenticated Keycloak subject. }, returnConfirmedAt: { type: string, format: date-time, nullable: true }, returnConfirmedBy: { type: string, nullable: true, description: Authenticated Keycloak subject. }, version: { type: integer } }
+    RentalProvisionInput:
+      type: object
+      required: [bookingId, dealerId, bikeId, fulfilmentMode, scheduledStartAt, scheduledEndAt]
+      properties: { bookingId: { type: string, format: uuid }, dealerId: { type: string, format: uuid }, bikeId: { type: string, format: uuid }, fulfilmentMode: { $ref: '#/components/schemas/FulfilmentMode' }, scheduledStartAt: { type: string, format: date-time }, scheduledEndAt: { type: string, format: date-time } }
+      additionalProperties: false
+    RentalEvent:
+      type: object
+      properties: { occurredAt: { type: string, format: date-time, description: Client time is advisory; server records the event time. }, note: { type: string, maxLength: 500, description: Not persisted by the current slice. } }
+    RentalPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Rental' } } } }]
+    PaymentStatus: { type: string, enum: [DUE, PARTIALLY_PAID, PAID, INITIATED, PENDING, RECORDED_UNVERIFIED, SUCCEEDED, FAILED, PARTIALLY_REFUNDED, REFUNDED, CANCELLED] }
+    CreatePaymentObligationInput:
+      type: object
+      required: [bookingId, dealerId, component, amount, currency]
+      properties: { bookingId: { type: string, format: uuid }, rentalId: { type: string, format: uuid }, dealerId: { type: string, format: uuid, description: Trusted internal service reference; never accepted as dealer authorization on mobile APIs. }, component: { type: string, enum: [ADVANCE, SECURITY_DEPOSIT, RENTAL_BALANCE] }, amount: { type: string, pattern: '^(0|[1-9][0-9]{0,14})(\\.[0-9]{1,4})?$' }, currency: { type: string, pattern: '^[A-Z]{3}$' } }
+      additionalProperties: false
+    PaymentObligation:
+      type: object
+      required: [id, bookingId, dealerId, component, amount, currency, status]
+      properties: { id: { type: string, format: uuid }, bookingId: { type: string, format: uuid }, rentalId: { type: string, format: uuid, nullable: true }, dealerId: { type: string, format: uuid }, component: { type: string, enum: [ADVANCE, SECURITY_DEPOSIT, RENTAL_BALANCE] }, amount: { type: string }, currency: { type: string }, status: { type: string, enum: [DUE, PARTIALLY_PAID, PAID] } }
+    PaymentSummary:
+      type: object
+      properties:
+        bookingId: { type: string, format: uuid }
+        obligations: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, component: { type: string, enum: [ADVANCE, SECURITY_DEPOSIT, RENTAL_BALANCE] }, due: { $ref: '#/components/schemas/Money' }, paid: { $ref: '#/components/schemas/Money' }, status: { $ref: '#/components/schemas/PaymentStatus' } } } }
+        depositRefundStatus: { type: string, enum: [NOT_CONFIGURED, ELIGIBLE, PENDING, SUCCEEDED, FAILED] }
+    OnlineAttemptInput:
+      type: object
+      required: [returnUri]
+      properties: { returnUri: { type: string, format: uri, description: Return/deep link is informational and never proof of payment. }, customerContact: { type: string } }
+    OfflinePaymentInput:
+      type: object
+      required: [amount, currency, mode]
+      properties: { amount: { type: string, pattern: '^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$' }, currency: { type: string, pattern: '^[A-Z]{3}$' }, mode: { type: string, enum: [CASH, BANK_TRANSFER, EXTERNAL_UPI, OTHER] }, externalReference: { type: string, maxLength: 120 }, note: { type: string, maxLength: 500, description: Accepted but not persisted by this slice. } }
+      additionalProperties: false
+    ReconciliationInput:
+      type: object
+      required: [decision]
+      properties: { decision: { type: string, enum: [VERIFY, REJECT] }, reason: { type: string }, evidenceReference: { type: string } }
+    PaymentTransaction:
+      type: object
+      required: [id, obligationId, amount, status, recordedAt]
+      properties: { id: { type: string, format: uuid }, obligationId: { type: string, format: uuid }, bookingId: { type: string, format: uuid }, amount: { $ref: '#/components/schemas/Money' }, mode: { type: string }, method: { type: string, enum: [CASH, BANK_TRANSFER, EXTERNAL_UPI, OTHER] }, status: { $ref: '#/components/schemas/PaymentStatus' }, externalReference: { type: string, nullable: true }, recordedBy: { type: string, description: Authenticated Keycloak subject. }, recordedAt: { type: string, format: date-time }, confirmedAt: { type: string, format: date-time, nullable: true }, checkoutUrl: { type: string, format: uri, nullable: true } }
+    PaymentPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PaymentTransaction' } } } }]
+    RefundInput:
+      type: object
+      required: [transactionId, amount, reason]
+      properties: { transactionId: { type: string, format: uuid }, amount: { $ref: '#/components/schemas/Money' }, reason: { type: string, minLength: 1, maxLength: 1000 } }
+    Refund:
+      type: object
+      required: [id, transactionId, amount, status]
+      properties: { id: { type: string, format: uuid }, transactionId: { type: string, format: uuid }, amount: { $ref: '#/components/schemas/Money' }, status: { type: string, enum: [PENDING, SUCCEEDED, FAILED, CANCELLED] }, providerReference: { type: string }, initiatedAt: { type: string, format: date-time }, completedAt: { type: string, format: date-time, nullable: true } }
+    DeliveryConfigurationInput:
+      type: object
+      required: [effectiveFrom, areas]
+      properties:
+        effectiveFrom: { type: string, format: date-time }
+        areas: { type: array, items: { type: object, required: [postalCodes, fee, active], properties: { name: { type: string }, postalCodes: { type: array, minItems: 1, items: { type: string, pattern: '^[0-9]{6}$' } }, fee: { $ref: '#/components/schemas/Money' }, active: { type: boolean } } } }
+    DeliveryConfiguration:
+      allOf: [{ $ref: '#/components/schemas/DeliveryConfigurationInput' }, { type: object, required: [id, version, status], properties: { id: { type: string, format: uuid }, version: { type: integer }, status: { type: string, enum: [DRAFT, ACTIVE, RETIRED] } } }]
+    DeliveryQuoteInput:
+      type: object
+      required: [postalCode]
+      properties: { postalCode: { type: string, pattern: '^[0-9]{6}$' }, address: { $ref: '#/components/schemas/Address' } }
+    DeliveryQuote:
+      type: object
+      required: [serviceable, configurationVersion]
+      properties: { serviceable: { type: boolean }, fee: { $ref: '#/components/schemas/Money' }, configurationVersion: { type: integer }, expiresAt: { type: string, format: date-time }, reasonCode: { type: string } }
+    Notification:
+      type: object
+      required: [id, title, createdAt, read]
+      properties: { id: { type: string, format: uuid }, title: { type: string }, body: { type: string }, relatedEntityType: { type: string, nullable: true }, relatedEntityId: { type: string, format: uuid, nullable: true }, createdAt: { type: string, format: date-time }, read: { type: boolean }, channelStatus: { type: array, items: { type: object, properties: { channel: { type: string, enum: [IN_APP] }, status: { type: string, enum: [DELIVERED] } } } }}
+    PublishNotificationInput:
+      type: object
+      required: [eventId, recipientSubject, title, body]
+      properties: { eventId: { type: string, format: uuid }, recipientSubject: { type: string, maxLength: 255 }, title: { type: string, maxLength: 200 }, body: { type: string, maxLength: 2000 }, relatedEntityType: { type: string, maxLength: 80 }, relatedEntityId: { type: string, format: uuid } }
+      additionalProperties: false
+    NotificationPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Notification' } } } }]
+    AuditEvent:
+      type: object
+      required: [id, action, entityType, entityId, occurredAt, correlationId]
+      properties: { id: { type: string, format: uuid }, actorId: { type: string, format: uuid }, actorRole: { type: string }, action: { type: string }, entityType: { type: string }, entityId: { type: string, format: uuid }, reason: { type: string }, occurredAt: { type: string, format: date-time }, correlationId: { type: string }, safeChangeSummary: { type: object, additionalProperties: true } }
+    AuditPage:
+      allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } } } }]

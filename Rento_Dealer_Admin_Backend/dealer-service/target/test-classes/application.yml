@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:rentoDealerConsolidated;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  sql:
+    init:
+      schema-locations: classpath:schema-h2.sql
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://keycloak.example.test/realms/rento-test
+          jwk-set-uri: https://keycloak.example.test/realms/rento-test/protocol/openid-connect/certs
+          audiences:
+            - rento-api-test
+rento:
+  dealer-management:
+    base-url: http://localhost:8080
+    connect-timeout: PT1S
+    read-timeout: PT1S

@@ -1,0 +1,15 @@
+com/rento/platform/dealer/bookingmanagement/BookingIntegrationTest$EligibilityTestConfiguration.class
+com/rento/platform/dealer/rentalmanagement/RentalIntegrationTest$EligibilityTestConfiguration$1.class
+com/rento/platform/dealer/rentalmanagement/RentalIntegrationTest.class
+com/rento/platform/dealer/inventorymanagement/FleetInventoryIntegrationTest$EligibilityTestConfiguration.class
+com/rento/platform/dealer/notificationmanagement/NotificationsIntegrationTest.class
+com/rento/platform/dealer/paymentssettlement/PaymentsIntegrationTest$EligibilityConfiguration.class
+com/rento/platform/dealer/bookingmanagement/BookingIntegrationTest.class
+com/rento/platform/dealer/bookingmanagement/BookingIntegrationTest$EligibilityTestConfiguration$1.class
+com/rento/platform/dealer/inventorymanagement/FleetInventoryIntegrationTest$EligibilityTestConfiguration$1.class
+com/rento/platform/dealer/inventorymanagement/FleetInventoryIntegrationTest.class
+com/rento/platform/dealer/paymentssettlement/PaymentsIntegrationTest$EligibilityConfiguration$1.class
+com/rento/platform/dealer/paymentssettlement/PaymentsIntegrationTest.class
+com/rento/platform/dealer/dealermanagement/domain/DealerApplicationTest.class
+com/rento/platform/dealer/rentalmanagement/RentalIntegrationTest$EligibilityTestConfiguration.class
+com/rento/platform/dealer/dealermanagement/DealerManagementIntegrationTest.class

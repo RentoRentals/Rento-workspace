@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.rento.platform.dealer.dealermanagement.DealerManagementIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.87 s -- in com.rento.platform.dealer.dealermanagement.DealerManagementIntegrationTest

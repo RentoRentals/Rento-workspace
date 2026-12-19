@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="dealer-management-service" />
+        <module name="rental-operations-service" />
+        <module name="booking-availability-service" />
+        <module name="fleet-inventory-service" />
+        <module name="payments-settlement-service" />
+        <module name="backend-foundation" />
+        <module name="identity-access-service" />
+        <module name="notifications-service" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="backend-foundation" options="-parameters" />
+      <module name="booking-availability-service" options="-parameters" />
+      <module name="dealer-management-service" options="-parameters" />
+      <module name="fleet-inventory-service" options="-parameters" />
+      <module name="identity-access-service" options="-parameters" />
+      <module name="notifications-service" options="-parameters" />
+      <module name="payments-settlement-service" options="-parameters" />
+      <module name="rental-operations-service" options="-parameters" />
+    </option>
+  </component>
+</project>
